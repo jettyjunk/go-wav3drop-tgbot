@@ -84,6 +84,28 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 
 	log.Printf("Video: %s, duration: %.2f seconds", title, duration)
 
+	mp3WaitID, err := SendWaitMessage(
+		ctx, b, chatID, "Готовлю MP3...",
+	)
+	if err != nil {
+		log.Printf("failed to send wait message: %v", err)
+	}
+
+	deleteMP3Wait := func() {
+		if mp3WaitID == 0 {
+			return
+		}
+
+		if err := DeleteWaitMessage(ctx, b, chatID, mp3WaitID); err != nil {
+			log.Printf("failed to delete wait message: %v", err)
+			return
+		}
+
+		mp3WaitID = 0
+	}
+
+	defer deleteMP3Wait()
+
 	inputPath, tempDir, err := service.PrepareAudio(videoURL)
 	if err != nil {
 		log.Printf("failed to download audio: %v", err)
@@ -149,9 +171,33 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		return
 	}
 
+	deleteMP3Wait()
+
 	if duration > maxWAVDuration {
 		return
 	}
+
+	wavWaitID, err := SendWaitMessage(
+		ctx, b, chatID, "Готовлю WAV...",
+	)
+	if err != nil {
+		log.Printf("failed to send wait message: %v", err)
+	}
+
+	deleteWAVWait := func() {
+		if wavWaitID == 0 {
+			return
+		}
+
+		if err := DeleteWaitMessage(ctx, b, chatID, wavWaitID); err != nil {
+			log.Printf("failed to delete wait message: %v", err)
+			return
+		}
+
+		wavWaitID = 0
+	}
+
+	defer deleteWAVWait()
 
 	wavPath := filepath.Join(tempDir, "audio.wav")
 
@@ -203,4 +249,6 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		})
 		return
 	}
+
+	deleteWAVWait()
 }
