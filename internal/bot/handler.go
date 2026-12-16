@@ -199,7 +199,7 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 
 		b.SendMessage(ctx, &telegram.SendMessageParams{
 			ChatID: chatID,
-			Text:   "❌ Не удалось отправить WAV",
+			Text:   "Не удалось отправить WAV",
 		})
 		return
 	}
