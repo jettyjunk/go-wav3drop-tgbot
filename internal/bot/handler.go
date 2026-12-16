@@ -148,4 +148,59 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		})
 		return
 	}
+
+	if duration > maxWAVDuration {
+		return
+	}
+
+	wavPath := filepath.Join(tempDir, "audio.wav")
+
+	if err := converter.ConvertToWAV(inputPath, wavPath); err != nil {
+		log.Printf("failed to convert WAV: %v", err)
+
+		b.SendMessage(ctx, &telegram.SendMessageParams{
+			ChatID: chatID,
+			Text:   "Не удалось создать WAV",
+		})
+		return
+	}
+
+	wavInfo, err := os.Stat(wavPath)
+	if err != nil {
+		log.Printf("failed to get WAV info: %v", err)
+		return
+	}
+
+	if wavInfo.Size() > maxFileSize {
+		b.SendMessage(ctx, &telegram.SendMessageParams{
+			ChatID: chatID,
+			Text:   "WAV-файл превышает 50 МБ",
+		})
+		return
+	}
+
+	wavFile, err := os.Open(wavPath)
+	if err != nil {
+		log.Printf("failed to open WAV: %v", err)
+		return
+	}
+	defer wavFile.Close()
+
+	_, err = b.SendDocument(ctx, &telegram.SendDocumentParams{
+		ChatID: chatID,
+		Document: &models.InputFileUpload{
+			Filename: title + ".wav",
+			Data:     wavFile,
+		},
+	})
+
+	if err != nil {
+		log.Printf("failed to send WAV: %v", err)
+
+		b.SendMessage(ctx, &telegram.SendMessageParams{
+			ChatID: chatID,
+			Text:   "❌ Не удалось отправить WAV",
+		})
+		return
+	}
 }
