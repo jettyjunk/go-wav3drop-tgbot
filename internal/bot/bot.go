@@ -17,5 +17,12 @@ func NewBot(token string) (*telegram.Bot, error) {
 		StartHandler,
 	)
 
+	b.RegisterHandler(
+		telegram.HandlerTypeMessageText,
+		"https://",
+		telegram.MatchTypePrefix,
+		YouTubeHandler,
+	)
+
 	return b, nil
 }
