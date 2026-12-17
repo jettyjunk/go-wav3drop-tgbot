@@ -117,7 +117,14 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		return
 	}
 
-	defer os.RemoveAll(tempDir)
+	defer func() {
+		if err := os.RemoveAll(tempDir); err != nil {
+			log.Printf("failed to remove temp directory: %v", err)
+			return
+		}
+
+		log.Printf("Temporary directory removed: %s", tempDir)
+	}()
 
 	mp3Path := filepath.Join(tempDir, "audio.mp3")
 
