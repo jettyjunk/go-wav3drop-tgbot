@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"go-wav3drop-tgbot/internal/converter"
 	"os"
@@ -30,18 +31,14 @@ func processMP3(
 		return fmt.Errorf("failed to convert MP3: %w", err)
 	}
 
-	mp3Info, err := os.Stat(mp3Path)
+	mp3File, err := openAudioFile(mp3Path)
 	if err != nil {
-		return fmt.Errorf("failed to open MP3: %w", err)
-	}
+		if errors.Is(err, ErrFileTooLarge) {
+			SendTextMessage(ctx, b, chatID, "MP3-файл превышает 50 МБ")
+			return err
+		}
 
-	if mp3Info.Size() > maxFileSize {
-		SendTextMessage(ctx, b, chatID, "MP3-файл превышает 50 МБ")
-		return fmt.Errorf("MP3 file exceeds size limit")
-	}
-
-	mp3File, err := os.Open(mp3Path)
-	if err != nil {
+		SendTextMessage(ctx, b, chatID, "Не удалось открыть MP3")
 		return fmt.Errorf("failed to open MP3: %w", err)
 	}
 
@@ -79,21 +76,15 @@ func processWAV(
 
 	}
 
-	wavInfo, err := os.Stat(wavPath)
+	wavFile, err := openAudioFile(wavPath)
 	if err != nil {
-		return fmt.Errorf("failed to get WAV info: %w", err)
-	}
+		if errors.Is(err, ErrFileTooLarge) {
+			SendTextMessage(ctx, b, chatID, "WAV-файл превышает 50 МБ")
+			return err
+		}
 
-	if wavInfo.Size() > maxFileSize {
-		SendTextMessage(ctx, b, chatID, "WAV-файл превышает 50 МБ")
-		return fmt.Errorf("WAV file exceeds size limit")
-
-	}
-
-	wavFile, err := os.Open(wavPath)
-	if err != nil {
+		SendTextMessage(ctx, b, chatID, "Не удалось открыть WAV")
 		return fmt.Errorf("failed to open WAV: %w", err)
-
 	}
 
 	defer wavFile.Close()
@@ -109,8 +100,25 @@ func processWAV(
 	if err != nil {
 		SendTextMessage(ctx, b, chatID, "Не удалось отправить WAV")
 		return fmt.Errorf("failed to send WAV: %w", err)
-
 	}
 
 	return nil
+}
+
+func openAudioFile(audioPath string) (*os.File, error) {
+	audioInfo, err := os.Stat(audioPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get audio file info: %w", err)
+	}
+
+	if audioInfo.Size() > maxFileSize {
+		return nil, ErrFileTooLarge
+	}
+
+	audioFile, err := os.Open(audioPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open file: %w", err)
+	}
+
+	return audioFile, nil
 }
