@@ -15,6 +15,8 @@ func ConvertToWAV(ctx context.Context, inputPath, outputPath string) error {
 	cmd := exec.CommandContext(
 		wavCtx,
 		"ffmpeg",
+		"-hide_banner",
+		"-loglevel", "error",
 		"-y",
 		"-i", inputPath,
 		"-vn",
@@ -44,6 +46,8 @@ func ConvertToMP3(ctx context.Context, inputPath, outputPath string) error {
 	cmd := exec.CommandContext(
 		mp3Ctx,
 		"ffmpeg",
+		"-hide_banner",
+		"-loglevel", "error",
 		"-y",
 		"-i", inputPath,
 		"-vn",

@@ -48,7 +48,7 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 	select {
 	case semaphore <- struct{}{}:
 	default:
-		SendTextMessage(ctx, b, chatID, "На даннанный момент бот занят подождите :(")
+		SendTextMessage(ctx, b, chatID, "Сейчас бот занят. Попробуйте немного позже.")
 		return
 	}
 
@@ -60,41 +60,33 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		"Ссылка принята! Проверяю видео, пожалуйста, подождите...")
 	defer deleteCheckWait()
 
-	duration, err := service.GetVideoDuration(ctx, videoURL)
+	info, err := service.GetVideoInfo(ctx, videoURL)
 	if err != nil {
-		log.Printf("failed to get duration: %v", err)
+		log.Printf("failed to get video info: %v", err)
 
 		if errors.Is(err, context.DeadlineExceeded) {
 			SendTextMessage(ctx, b, chatID,
-				"Время ожидания истекло. Попробуйте ещё раз позже.")
+				"Время ожидания информации о видео истекло. Попробуйте позже")
 			return
 		}
 
+		SendTextMessage(ctx, b, chatID,
+			"Не удалось получить информацию о видео")
+		return
+	}
+
+	if info.Duration <= 0 {
 		SendTextMessage(ctx, b, chatID,
 			"Не удалось определить длительность видео")
 		return
 	}
 
-	if duration > maxVideoDuration {
+	if info.Duration > maxVideoDuration {
 		SendTextMessage(ctx, b, chatID, "Видео не должно превышать 20 минут")
 		return
 	}
 
-	title, err := service.GetVideoTitle(ctx, videoURL)
-	if err != nil {
-		log.Printf("failed to get title: %v", err)
-
-		if errors.Is(err, context.DeadlineExceeded) {
-			SendTextMessage(ctx, b, chatID,
-				"Время ожидания истекло. Попробуйте ещё раз позже.")
-			return
-		}
-
-		SendTextMessage(ctx, b, chatID, "Не удалось получить название видео")
-		return
-	}
-
-	log.Printf("Video: %s, duration: %.2f seconds", title, duration)
+	log.Printf("Video: %s, duration: %.2f seconds", info.Title, info.Duration)
 
 	deleteCheckWait()
 
@@ -123,22 +115,21 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		log.Printf("Temporary directory removed: %s", tempDir)
 	}()
 
-	if err := processMP3(ctx, b, chatID, inputPath, tempDir, title); err != nil {
+	if err := processMP3(ctx, b, chatID, inputPath, tempDir, info.Title); err != nil {
 		log.Printf("failed processMP3: %v", err)
 		return
 	}
 	deleteMP3Wait()
 
-	if duration > maxWAVDuration {
+	if info.Duration > maxWAVDuration {
 		return
 	}
 
 	deleteWAVWait := CreateWaitMessage(ctx, b, chatID, "Готовлю WAV...")
 	defer deleteWAVWait()
 
-	if err := processWAV(ctx, b, chatID, inputPath, tempDir, title); err != nil {
+	if err := processWAV(ctx, b, chatID, inputPath, tempDir, info.Title); err != nil {
 		log.Printf("failed processWAV: %v", err)
 		return
 	}
-	deleteWAVWait()
 }

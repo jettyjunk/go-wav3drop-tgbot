@@ -2,14 +2,51 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"time"
 )
+
+type VideoInfo struct {
+	Title    string  `json:"title"`
+	Duration float64 `json:"duration"`
+}
+
+func GetVideoInfo(ctx context.Context, videoURL string) (VideoInfo, error) {
+	infoVideoCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		infoVideoCtx,
+		"yt-dlp",
+		"--remote-components", "ejs:github",
+		"--no-playlist",
+		"--skip-download",
+		"--dump-json",
+		videoURL,
+	)
+
+	output, err := cmd.Output()
+	if err != nil {
+		if ctxErr := infoVideoCtx.Err(); ctxErr != nil {
+			return VideoInfo{}, ctxErr
+		}
+
+		return VideoInfo{}, fmt.Errorf("failed to get video info: %w", err)
+	}
+
+	var info VideoInfo
+
+	if err := json.Unmarshal(output, &info); err != nil {
+		return VideoInfo{}, fmt.Errorf("failed to parse video info: %w", err)
+	}
+
+	return info, nil
+
+}
 
 func ValidateYouTubeURL(rawURL string) error {
 	parsed, err := url.Parse(rawURL)
@@ -65,59 +102,4 @@ func ValidateVideoID(videoID string) bool {
 	}
 
 	return true
-}
-
-func GetVideoDuration(ctx context.Context, videoURL string) (float64, error) {
-	durationCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(
-		durationCtx,
-		"yt-dlp",
-		"--remote-components", "ejs:github",
-		"--no-playlist",
-		"--skip-download",
-		"--print", "duration",
-		videoURL,
-	)
-
-	cmd.Stderr = os.Stderr
-
-	output, err := cmd.Output()
-	if err != nil {
-		if ctxErr := durationCtx.Err(); ctxErr != nil {
-			return 0, ctxErr
-		}
-
-		return 0, fmt.Errorf("failed to get video duration: %w", err)
-	}
-
-	return strconv.ParseFloat(
-		strings.TrimSpace(string(output)), 64,
-	)
-}
-
-func GetVideoTitle(ctx context.Context, videoURL string) (string, error) {
-	titleCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(
-		titleCtx,
-		"yt-dlp",
-		"--remote-components", "ejs:github",
-		"--no-playlist",
-		"--get-title",
-		videoURL,
-	)
-
-	output, err := cmd.Output()
-	if err != nil {
-		if ctxErr := titleCtx.Err(); ctxErr != nil {
-			return "", ctxErr
-		}
-
-		return "", fmt.Errorf("failed to get title video: %w", err)
-	}
-
-	return strings.TrimSpace(string(output)), nil
 }
