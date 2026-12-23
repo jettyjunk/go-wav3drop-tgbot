@@ -4,7 +4,7 @@ import (
 	telegram "github.com/go-telegram/bot"
 )
 
-func NewBot(token string) (*telegram.Bot, error) {
+func NewBot(token string, h *Handler) (*telegram.Bot, error) {
 	b, err := telegram.New(token)
 	if err != nil {
 		return nil, err
@@ -21,7 +21,7 @@ func NewBot(token string) (*telegram.Bot, error) {
 		telegram.HandlerTypeMessageText,
 		"https://",
 		telegram.MatchTypePrefix,
-		YouTubeHandler,
+		h.YouTubeHandler,
 	)
 
 	return b, nil
