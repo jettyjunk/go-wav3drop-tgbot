@@ -1,12 +1,19 @@
 package converter
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
+	"time"
 )
 
-func ConvertToWAV(inputPath, outputPath string) error {
-	cmd := exec.Command(
+func ConvertToWAV(ctx context.Context, inputPath, outputPath string) error {
+	wavCtx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		wavCtx,
 		"ffmpeg",
 		"-y",
 		"-i", inputPath,
@@ -19,11 +26,23 @@ func ConvertToWAV(inputPath, outputPath string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	return cmd.Run()
+	if err := cmd.Run(); err != nil {
+		if ctxErr := wavCtx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+
+		return fmt.Errorf("failed to convert WAV: %w", err)
+	}
+
+	return nil
 }
 
-func ConvertToMP3(inputPath, outputPath string) error {
-	cmd := exec.Command(
+func ConvertToMP3(ctx context.Context, inputPath, outputPath string) error {
+	mp3Ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		mp3Ctx,
 		"ffmpeg",
 		"-y",
 		"-i", inputPath,
@@ -37,5 +56,13 @@ func ConvertToMP3(inputPath, outputPath string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	return cmd.Run()
+	if err := cmd.Run(); err != nil {
+		if ctxErr := mp3Ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+
+		return fmt.Errorf("failed to convert MP3: %w", err)
+	}
+
+	return nil
 }

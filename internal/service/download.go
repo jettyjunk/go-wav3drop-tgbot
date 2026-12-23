@@ -1,13 +1,20 @@
 package service
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 )
 
-func DownloadAudio(videoURL, outputPath string) (string, error) {
-	cmd := exec.Command(
+func DownloadAudio(ctx context.Context, videoURL, outputPath string) (string, error) {
+	downloadCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		downloadCtx,
 		"yt-dlp",
 		"--remote-components", "ejs:github",
 		"--no-playlist",
@@ -20,7 +27,10 @@ func DownloadAudio(videoURL, outputPath string) (string, error) {
 	cmd.Stderr = os.Stderr
 
 	if err := cmd.Run(); err != nil {
-		return "", err
+		if errCtx := downloadCtx.Err(); errCtx != nil {
+			return "", errCtx
+		}
+		return "", fmt.Errorf("failed to download audio: %w", err)
 	}
 
 	files, err := filepath.Glob(
@@ -38,7 +48,7 @@ func DownloadAudio(videoURL, outputPath string) (string, error) {
 	return files[0], nil
 }
 
-func PrepareAudio(videoURL string) (string, string, error) {
+func PrepareAudio(ctx context.Context, videoURL string) (string, string, error) {
 	tempDir, err := os.MkdirTemp("", "wav3drop-*")
 	if err != nil {
 		return "", "", err
@@ -46,7 +56,7 @@ func PrepareAudio(videoURL string) (string, string, error) {
 
 	outputPath := filepath.Join(tempDir, "source.%(ext)s")
 
-	filePath, err := DownloadAudio(videoURL, outputPath)
+	filePath, err := DownloadAudio(ctx, videoURL, outputPath)
 	if err != nil {
 		os.RemoveAll(tempDir)
 		return "", "", err

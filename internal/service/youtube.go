@@ -1,10 +1,14 @@
 package service
 
 import (
+	"context"
+	"fmt"
 	"net/url"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func ValidateYouTubeURL(rawURL string) error {
@@ -63,8 +67,12 @@ func ValidateVideoID(videoID string) bool {
 	return true
 }
 
-func GetVideoDuration(videoURL string) (float64, error) {
-	cmd := exec.Command(
+func GetVideoDuration(ctx context.Context, videoURL string) (float64, error) {
+	durationCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		durationCtx,
 		"yt-dlp",
 		"--remote-components", "ejs:github",
 		"--no-playlist",
@@ -73,9 +81,15 @@ func GetVideoDuration(videoURL string) (float64, error) {
 		videoURL,
 	)
 
+	cmd.Stderr = os.Stderr
+
 	output, err := cmd.Output()
 	if err != nil {
-		return 0, err
+		if ctxErr := durationCtx.Err(); ctxErr != nil {
+			return 0, ctxErr
+		}
+
+		return 0, fmt.Errorf("failed to get video duration: %w", err)
 	}
 
 	return strconv.ParseFloat(
@@ -83,8 +97,12 @@ func GetVideoDuration(videoURL string) (float64, error) {
 	)
 }
 
-func GetVideoTitle(videoURL string) (string, error) {
-	cmd := exec.Command(
+func GetVideoTitle(ctx context.Context, videoURL string) (string, error) {
+	titleCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(
+		titleCtx,
 		"yt-dlp",
 		"--remote-components", "ejs:github",
 		"--no-playlist",
@@ -94,7 +112,11 @@ func GetVideoTitle(videoURL string) (string, error) {
 
 	output, err := cmd.Output()
 	if err != nil {
-		return "", err
+		if ctxErr := titleCtx.Err(); ctxErr != nil {
+			return "", ctxErr
+		}
+
+		return "", fmt.Errorf("failed to get title video: %w", err)
 	}
 
 	return strings.TrimSpace(string(output)), nil

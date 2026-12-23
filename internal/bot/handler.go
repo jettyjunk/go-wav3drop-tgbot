@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"go-wav3drop-tgbot/internal/service"
 	"log"
 	"os"
@@ -14,6 +15,8 @@ const (
 	maxVideoDuration = 20 * 60
 	maxWAVDuration   = 4 * 60
 )
+
+var semaphore = make(chan struct{}, 3)
 
 func StartHandler(ctx context.Context, b *telegram.Bot, update *models.Update) {
 	if update == nil || update.Message == nil {
@@ -42,14 +45,33 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		return
 	}
 
+	select {
+	case semaphore <- struct{}{}:
+	default:
+		SendTextMessage(ctx, b, chatID, "На даннанный момент бот занят подождите :(")
+		return
+	}
+
+	defer func() {
+		<-semaphore
+	}()
+
 	deleteCheckWait := CreateWaitMessage(ctx, b, chatID,
 		"Ссылка принята! Проверяю видео, пожалуйста, подождите...")
 	defer deleteCheckWait()
 
-	duration, err := service.GetVideoDuration(videoURL)
+	duration, err := service.GetVideoDuration(ctx, videoURL)
 	if err != nil {
 		log.Printf("failed to get duration: %v", err)
-		SendTextMessage(ctx, b, chatID, "Не удалось определить длительность видео")
+
+		if errors.Is(err, context.DeadlineExceeded) {
+			SendTextMessage(ctx, b, chatID,
+				"Время ожидания истекло. Попробуйте ещё раз позже.")
+			return
+		}
+
+		SendTextMessage(ctx, b, chatID,
+			"Не удалось определить длительность видео")
 		return
 	}
 
@@ -58,9 +80,16 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 		return
 	}
 
-	title, err := service.GetVideoTitle(videoURL)
+	title, err := service.GetVideoTitle(ctx, videoURL)
 	if err != nil {
 		log.Printf("failed to get title: %v", err)
+
+		if errors.Is(err, context.DeadlineExceeded) {
+			SendTextMessage(ctx, b, chatID,
+				"Время ожидания истекло. Попробуйте ещё раз позже.")
+			return
+		}
+
 		SendTextMessage(ctx, b, chatID, "Не удалось получить название видео")
 		return
 	}
@@ -72,9 +101,15 @@ func YouTubeHandler(ctx context.Context, b *telegram.Bot, update *models.Update)
 	deleteMP3Wait := CreateWaitMessage(ctx, b, chatID, "Готовлю MP3...")
 	defer deleteMP3Wait()
 
-	inputPath, tempDir, err := service.PrepareAudio(videoURL)
+	inputPath, tempDir, err := service.PrepareAudio(ctx, videoURL)
 	if err != nil {
 		log.Printf("failed to download audio: %v", err)
+
+		if errors.Is(err, context.DeadlineExceeded) {
+			SendTextMessage(ctx, b, chatID, "Превышено время ожидания скачивания. Попробуйте позже")
+			return
+		}
+
 		SendTextMessage(ctx, b, chatID, "Не удалось скачать аудио")
 		return
 	}

@@ -26,9 +26,15 @@ func processMP3(
 ) error {
 	mp3Path := filepath.Join(tempDir, "audio.mp3")
 
-	if err := converter.ConvertToMP3(inputPath, mp3Path); err != nil {
+	if err := converter.ConvertToMP3(ctx, inputPath, mp3Path); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			SendTextMessage(ctx, b, chatID,
+				"Превышено время конвертации MP3. Попробуйте позже")
+			return err
+		}
+
 		SendTextMessage(ctx, b, chatID, "Не удалось создать MP3")
-		return fmt.Errorf("failed to convert MP3: %w", err)
+		return err
 	}
 
 	mp3File, err := openAudioFile(mp3Path)
@@ -70,10 +76,15 @@ func processWAV(
 ) error {
 	wavPath := filepath.Join(tempDir, "audio.wav")
 
-	if err := converter.ConvertToWAV(inputPath, wavPath); err != nil {
-		SendTextMessage(ctx, b, chatID, "Не удалось создать WAV")
-		return fmt.Errorf("failed to convert WAV: %w", err)
+	if err := converter.ConvertToWAV(ctx, inputPath, wavPath); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			SendTextMessage(ctx, b, chatID,
+				"Превышено время конвертации WAV. Попробуйте позже")
+			return err
+		}
 
+		SendTextMessage(ctx, b, chatID, "Не удалось создать WAV")
+		return err
 	}
 
 	wavFile, err := openAudioFile(wavPath)
