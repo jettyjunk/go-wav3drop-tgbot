@@ -29,16 +29,12 @@ func (h *Handler) YouTubeHandler(ctx context.Context, b *telegram.Bot, update *m
 		return
 	}
 
-	select {
-	case h.semaphore <- struct{}{}:
-	default:
+	if !h.tryAcquireSlot() {
 		SendTextMessage(ctx, b, chatID, "Сейчас бот занят. Попробуйте немного позже.")
 		return
 	}
 
-	defer func() {
-		<-h.semaphore
-	}()
+	defer h.releaseSlot()
 
 	if !h.tryStartTask() {
 		return

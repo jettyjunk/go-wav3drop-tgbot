@@ -42,3 +42,16 @@ func (h *Handler) tryStartTask() bool {
 	h.wg.Add(1)
 	return true
 }
+
+func (h *Handler) tryAcquireSlot() bool {
+	select {
+	case h.semaphore <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (h *Handler) releaseSlot() {
+	<-h.semaphore
+}
