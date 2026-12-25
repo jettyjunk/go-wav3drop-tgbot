@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"go-wav3drop-tgbot/internal/bot"
 	"go-wav3drop-tgbot/internal/config"
 	"log"
@@ -14,9 +15,8 @@ import (
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env", err)
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Fatal("failed to load .env: ", err)
 	}
 
 	cfg, err := config.Load()

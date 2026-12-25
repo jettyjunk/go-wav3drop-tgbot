@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -28,6 +29,8 @@ func GetVideoInfo(ctx context.Context, videoURL string) (VideoInfo, error) {
 		"--dump-json",
 		videoURL,
 	)
+
+	cmd.Stderr = os.Stderr
 
 	output, err := cmd.Output()
 	if err != nil {
