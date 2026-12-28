@@ -26,3 +26,11 @@ jobs:
 
       - name: Build application
         run: go build -o bot ./cmd/bot
+      
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy application
+        run: echo "Deploy started"
